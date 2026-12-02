@@ -17,23 +17,15 @@ jobs:
             cmake -S . -B build-debian -DCMAKE_BUILD_TYPE=Release -DFBTECH_BUILD_SOUND_PLUGINS=ON
             cmake --build build-debian --parallel 2
             rm -rf package-root
-            DESTDIR=/src/package-root cmake --install build-debian --prefix /usr
-            mkdir -p package-root/usr/share/applications package-root/DEBIAN
+            mkdir -p package-root/usr/bin package-root/usr/lib/vst3 package-root/usr/share/applications package-root/DEBIAN
+            cp build-debian/FBTECHMusic_artefacts/Release/fbtech-music package-root/usr/bin/fbtech-music
+            cp -a "build-debian/FBTECHOrchestra_artefacts/Release/VST3/FBTECH Orchestra.vst3" package-root/usr/lib/vst3/
+            cp -a "build-debian/FBTECHVocalFX_artefacts/Release/VST3/FBTECH Vocal FX.vst3" package-root/usr/lib/vst3/
             printf "[Desktop Entry]\nName=FBTECH Music\nComment=DAW FBTECH con supporto VST3\nExec=fbtech-music\nIcon=multimedia-audio-player\nTerminal=false\nType=Application\nCategories=AudioVideo;Audio;Midi;\n" > package-root/usr/share/applications/fbtech-music.desktop
-            cat > package-root/DEBIAN/control <<EOF
-            Package: fbtech-music
-            Version: 0.6.0
-            Section: sound
-            Priority: optional
-            Architecture: amd64
-            Maintainer: FBTECH <info@faustoborriello.it>
-            Depends: libc6 (>= 2.34), libstdc++6, libfluidsynth3, libasound2, libx11-6, libxext6, libxinerama1, libxrandr2, libxcursor1, libfreetype6, libfontconfig1, libgl1
-            Recommends: fluid-soundfont-gm
-            Description: FBTECH Music DAW with VST3 instruments and vocal effects
-             Includes FBTECH Orchestra, FBTECH Vocal FX and sampled General MIDI sounds.
-            EOF
-            sed -i "s/^            //" package-root/DEBIAN/control
+            printf '%s\n' 'Package: fbtech-music' 'Version: 0.6.0' 'Section: sound' 'Priority: optional' 'Architecture: amd64' 'Maintainer: FBTECH <info@faustoborriello.it>' 'Depends: libc6 (>= 2.34), libstdc++6, libfluidsynth3, libasound2, libx11-6, libxext6, libxinerama1, libxrandr2, libxcursor1, libfreetype6, libfontconfig1, libgl1' 'Recommends: fluid-soundfont-gm' 'Description: FBTECH Music DAW with VST3 instruments and vocal effects' ' Includes FBTECH Orchestra, FBTECH Vocal FX and sampled General MIDI sounds.' > package-root/DEBIAN/control
             dpkg-deb --root-owner-group --build package-root FBTECH-Music_0.6.0_amd64.deb
+            test -s FBTECH-Music_0.6.0_amd64.deb
+            dpkg-deb --info FBTECH-Music_0.6.0_amd64.deb
           '
       - uses: actions/upload-artifact@v4
         with:
