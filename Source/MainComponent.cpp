@@ -54,6 +54,13 @@ MainComponent::MainComponent()
     if (inputs.size() > 0)
         midiInputList.setSelectedItemIndex (0);
 
+    addAndMakeVisible (tempoList);
+    tempoList.addListener (this);
+    for (int bpm : { 60, 70, 80, 90, 100, 110, 120, 125, 130, 140, 150, 160, 180, 200 })
+        tempoList.addItem (juce::String (bpm) + " BPM", bpm);
+    tempoList.setSelectedId (120, juce::dontSendNotification);
+    engine.setTempo (120.0);
+
     addAndMakeVisible (arrangeView);
     arrangeView.setViewedComponent (&arrangeContent, false);
     addAndMakeVisible (mixerView);
@@ -77,8 +84,14 @@ MainComponent::~MainComponent()
         engine.deviceManager.removeMidiInputDeviceCallback (inputs[idx].identifier, &engine);
 }
 
-void MainComponent::comboBoxChanged (juce::ComboBox*)
+void MainComponent::comboBoxChanged (juce::ComboBox* box)
 {
+    if (box == &tempoList)
+    {
+        engine.setTempo ((double) tempoList.getSelectedId());
+        lblStatus.setText ("Tempo progetto: " + juce::String (tempoList.getSelectedId()) + " BPM", juce::dontSendNotification);
+        return;
+    }
     int idx = midiInputList.getSelectedItemIndex();
     auto inputs = juce::MidiInput::getAvailableDevices();
     if (idx < 0 || idx >= inputs.size()) return;
@@ -238,6 +251,7 @@ void MainComponent::openProject()
                          if (! f.existsAsFile()) return;
                          if (engine.loadProject (f))
                          {
+                             tempoList.setSelectedId ((int) engine.getTempo(), juce::dontSendNotification);
                              selectedTrack = engine.getTracks().size() > 0 ? engine.getTracks()[0] : nullptr;
                              rebuildViews();
                              lblStatus.setText ("Progetto caricato: " + f.getFileName(),
@@ -388,7 +402,8 @@ void MainComponent::resized()
         bt->setBounds (top.removeFromLeft (88).reduced (2));
     btnExport.setBounds (top.removeFromLeft (100).reduced (2));
     midiInputList.setBounds (top.removeFromLeft (230).reduced (2));
-    lblPos.setBounds (top.removeFromLeft (170));
+    tempoList.setBounds (top.removeFromLeft (100).reduced (2));
+    lblPos.setBounds (top.removeFromLeft (150));
     lblTitle.setBounds (top.reduced (10, 0));
     auto bottom = r.removeFromBottom (22);
     lblStatus.setBounds (bottom);

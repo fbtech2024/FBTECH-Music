@@ -112,6 +112,7 @@ void Track::prepare (double sr, int bs)
     srStored = sr;
     auto setupProc = [&] (juce::AudioPluginInstance& p)
     {
+        if (playHead != nullptr) p.setPlayHead (playHead);
         p.enableAllBuses();
         p.setPlayConfigDetails (2, 2, sr, bs);
         p.prepareToPlay (sr, bs);
@@ -140,7 +141,10 @@ void Track::render (juce::AudioBuffer<float>& out, juce::MidiBuffer& mb, double 
             }
         }
         if (instrument != nullptr)
+        {
+            if (playHead != nullptr) instrument->setPlayHead (playHead);
             instrument->processBlock (out, mb);
+        }
     }
     else
     {
@@ -172,7 +176,7 @@ void Track::render (juce::AudioBuffer<float>& out, juce::MidiBuffer& mb, double 
 
     juce::MidiBuffer empty;
     for (auto& f : fx)
-        if (f != nullptr) f->processBlock (out, empty);
+        if (f != nullptr) { if (playHead != nullptr) f->setPlayHead (playHead); f->processBlock (out, empty); }
 }
 
 double Track::endTime() const
@@ -271,6 +275,7 @@ void Engine::processBlockInternal (juce::AudioBuffer<float>& out, int numSamples
     if (! playing && ! recording)   // da fermi: silenzio assoluto (niente blocco ripetuto)
         return;
 
+    playHead.update (position, tempo.load(), playing);
     const double blockDur = numSamples / sampleRate;
 
     for (auto* t : tracks)
@@ -330,6 +335,7 @@ double Engine::getLength() const
 Track* Engine::addTrack (const juce::String& name, bool midi)
 {
     auto* t = new Track (name, midi);
+    t->playHead = &playHead;
     t->prepare (sampleRate, blockSize);
     tracks.add (t);
     return t;
@@ -340,7 +346,8 @@ void Engine::removeTrack (Track* t) { if (t != nullptr) tracks.removeObject (t);
 bool Engine::saveProject (const juce::File& f)
 {
     juce::XmlElement root ("FBTECHMUSIC");
-    root.setAttribute ("version", "0.5");
+    root.setAttribute ("version", "0.6");
+    root.setAttribute ("tempo", tempo.load());
     for (auto* t : tracks)
     {
         auto* tx = root.createNewChildElement ("TRACK");
@@ -375,6 +382,7 @@ bool Engine::loadProject (const juce::File& f)
     if (xml == nullptr || ! xml->hasTagName ("FBTECHMUSIC")) return false;
     tracks.clear();
     position = 0.0;
+    setTempo (xml->getDoubleAttribute ("tempo", 120.0));
     for (int i = 0; i < xml->getNumChildElements(); ++i)
     {
         auto* tx = xml->getChildElement (i);

@@ -1,9 +1,25 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <atomic>
 
 namespace fbd
 {
+
+class EnginePlayHead final : public juce::AudioPlayHead
+{
+public:
+    void update (double sec, double bpm, bool run) { time.store (sec); tempo.store (bpm); playing.store (run); }
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p; const auto t = time.load(), b = tempo.load();
+        p.setTimeInSeconds (t); p.setPpqPosition (t * b / 60.0); p.setBpm (b);
+        p.setTimeSignature (TimeSignature { 4, 4 }); p.setIsPlaying (playing.load()); return p;
+    }
+private:
+    std::atomic<double> time { 0.0 }, tempo { 120.0 };
+    std::atomic<bool> playing { false };
+};
 
 class PluginWindow : public juce::DocumentWindow
 {
@@ -48,6 +64,7 @@ public:
     bool isMidi;
     float gain = 1.0f, pan = 0.0f, lastLevel = 0.0f;
     bool mute = false, solo = false, armed = false;
+    EnginePlayHead* playHead = nullptr;
 
     juce::OwnedArray<AudioClip> clips;
     juce::MidiMessageSequence midi;
@@ -98,6 +115,8 @@ public:
     bool isRecording() const { return recording; }
     void toggleRecord();
     double getPosition() const { return position; }
+    void setTempo (double bpm) { tempo.store (juce::jlimit (40.0, 240.0, bpm)); }
+    double getTempo() const { return tempo.load(); }
     void setPosition (double sec) { position = juce::jmax (0.0, sec); }
     double getLength() const;
 
@@ -138,6 +157,7 @@ private:
 
     bool playing = false, recording = false, scanning = false;
     double position = 0.0, sampleRate = 44100.0;
+    std::atomic<double> tempo { 120.0 };
     int blockSize = 512;
 
     juce::AudioBuffer<float> trackBuffer;
@@ -149,6 +169,7 @@ private:
     std::unique_ptr<juce::FileOutputStream> recStream;
     juce::WavAudioFormat wavFormat;
     juce::CriticalSection recLock;
+    EnginePlayHead playHead;
 
     juce::OwnedArray<PluginWindow> pluginWindows;
     std::thread vstScanThread;

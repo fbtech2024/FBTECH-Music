@@ -65,6 +65,7 @@ private:
     juce::Component mixerContent;
 
     juce::ComboBox midiInputList;
+    juce::ComboBox tempoList;
     double pxPerSec = 100.0;
     Track* selectedTrack = nullptr;
     double dragOffset = 0.0;

@@ -1,0 +1,41 @@
+name: Build FBTECH Music Debian amd64
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  debian-amd64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and package on Debian 12
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src debian:bookworm bash -euxo pipefail -c '
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git pkg-config dpkg-dev ca-certificates libasound2-dev libfreetype-dev libfontconfig1-dev libgl-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libgtk-3-dev libfluidsynth-dev
+            git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git JUCE
+            cmake -S . -B build-debian -DCMAKE_BUILD_TYPE=Release -DFBTECH_BUILD_SOUND_PLUGINS=ON
+            cmake --build build-debian --parallel 2
+            rm -rf package-root
+            DESTDIR=/src/package-root cmake --install build-debian --prefix /usr
+            mkdir -p package-root/usr/share/applications package-root/DEBIAN
+            printf "[Desktop Entry]\nName=FBTECH Music\nComment=DAW FBTECH con supporto VST3\nExec=fbtech-music\nIcon=multimedia-audio-player\nTerminal=false\nType=Application\nCategories=AudioVideo;Audio;Midi;\n" > package-root/usr/share/applications/fbtech-music.desktop
+            cat > package-root/DEBIAN/control <<EOF
+            Package: fbtech-music
+            Version: 0.6.0
+            Section: sound
+            Priority: optional
+            Architecture: amd64
+            Maintainer: FBTECH <info@faustoborriello.it>
+            Depends: libc6 (>= 2.34), libstdc++6, libfluidsynth3, libasound2, libx11-6, libxext6, libxinerama1, libxrandr2, libxcursor1, libfreetype6, libfontconfig1, libgl1
+            Recommends: fluid-soundfont-gm
+            Description: FBTECH Music DAW with VST3 instruments and vocal effects
+             Includes FBTECH Orchestra, FBTECH Vocal FX and sampled General MIDI sounds.
+            EOF
+            sed -i "s/^            //" package-root/DEBIAN/control
+            dpkg-deb --root-owner-group --build package-root FBTECH-Music_0.6.0_amd64.deb
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FBTECH-Music-Debian-amd64
+          path: FBTECH-Music_0.6.0_amd64.deb

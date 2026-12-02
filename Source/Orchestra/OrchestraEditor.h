@@ -1,0 +1,3 @@
+#pragma once
+#include "OrchestraProcessor.h"
+namespace fbd {class OrchestraEditor final:public juce::AudioProcessorEditor{public:explicit OrchestraEditor(OrchestraProcessor&);void paint(juce::Graphics&)override;void resized()override;private:OrchestraProcessor&p;juce::ComboBox program,accompaniment;juce::ToggleButton drums{"Batteria GM"};juce::TextButton bank{"CARICA BANCA SF2"};juce::Label title,status,li,lg,lr,lc,la;juce::Slider gain,reverb,chorus;std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>pa,aa;std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>da;std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>ga,ra,ca;};}
